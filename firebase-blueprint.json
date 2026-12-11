@@ -1,0 +1,152 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and aggregate analysis count stored per user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["google", "password"]
+        },
+        "totalAnalyses": {
+          "type": "integer"
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "fullName", "email", "authProvider", "totalAnalyses", "createdAtIso", "createdAt", "updatedAt"]
+    },
+    "AnalysisRecord": {
+      "title": "AnalysisRecord",
+      "description": "Saved dataset profiling summary and Gemini AI analytical recommendations owned by a single user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "fileType": {
+          "type": "string",
+          "enum": ["csv", "xls", "xlsx"]
+        },
+        "fileSizeBytes": {
+          "type": "integer"
+        },
+        "rows": {
+          "type": "integer"
+        },
+        "columns": {
+          "type": "integer"
+        },
+        "qualityScore": {
+          "type": "number"
+        },
+        "selectedObjective": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "businessContext": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "primaryObjectiveDetected": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "recommendedBestAlgorithm": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "profileSummary": {
+          "type": "object"
+        },
+        "aiReport": {
+          "type": "object"
+        },
+        "savedSampleRows": {
+          "type": "array"
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "fileName",
+        "fileType",
+        "fileSizeBytes",
+        "rows",
+        "columns",
+        "qualityScore",
+        "selectedObjective",
+        "primaryObjectiveDetected",
+        "recommendedBestAlgorithm",
+        "profileSummary",
+        "aiReport",
+        "createdAtIso",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile document containing PII (email, fullName) accessible strictly by the owning user."
+    },
+    "/users/{userId}/analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/AnalysisRecord" },
+      "description": "User-owned analytical history records storing metadata, profile summary, and AI recommendations."
+    }
+  }
+}

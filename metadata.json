@@ -1,0 +1,8 @@
+{
+  "name": "DataMind AI",
+  "description": "Turn Your Data Into Intelligent Business Decisions. AI-powered data profiling, analytical objective discovery, and dynamic machine learning recommendations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

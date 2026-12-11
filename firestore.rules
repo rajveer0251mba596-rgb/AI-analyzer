@@ -1,0 +1,130 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'fullName', 'email', 'authProvider',
+        'totalAnalyses', 'createdAtIso', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'fullName', 'email', 'authProvider',
+        'totalAnalyses', 'createdAtIso', 'createdAt', 'updatedAt'
+      ])
+      && data.uid == userId
+      && isValidId(data.uid)
+      && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+      && data.authProvider in ['google', 'password']
+      && data.totalAnalyses is int && data.totalAnalyses >= 0
+      && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAnalysisRecord(data, userId, analysisId) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'fileName', 'fileType', 'fileSizeBytes',
+        'rows', 'columns', 'qualityScore', 'selectedObjective',
+        'primaryObjectiveDetected', 'recommendedBestAlgorithm',
+        'profileSummary', 'aiReport', 'createdAtIso', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'ownerId', 'fileName', 'fileType', 'fileSizeBytes',
+        'rows', 'columns', 'qualityScore', 'selectedObjective',
+        'businessContext', 'primaryObjectiveDetected', 'recommendedBestAlgorithm',
+        'profileSummary', 'aiReport', 'savedSampleRows', 'createdAtIso', 'createdAt'
+      ])
+      && data.id == analysisId
+      && isValidId(data.id)
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255
+      && data.fileType in ['csv', 'xls', 'xlsx']
+      && data.fileSizeBytes is int && data.fileSizeBytes > 0 && data.fileSizeBytes <= 26214400
+      && data.rows is int && data.rows >= 1
+      && data.columns is int && data.columns >= 1
+      && data.qualityScore is number && data.qualityScore >= 0 && data.qualityScore <= 100
+      && data.selectedObjective is string && data.selectedObjective.size() >= 1 && data.selectedObjective.size() <= 200
+      && (!('businessContext' in data) || (data.businessContext is string && data.businessContext.size() <= 500))
+      && data.primaryObjectiveDetected is string && data.primaryObjectiveDetected.size() >= 1 && data.primaryObjectiveDetected.size() <= 300
+      && data.recommendedBestAlgorithm is string && data.recommendedBestAlgorithm.size() >= 1 && data.recommendedBestAlgorithm.size() <= 200
+      && data.profileSummary is map && data.profileSummary.keys().size() <= 40
+      && data.aiReport is map && data.aiReport.keys().size() <= 20
+      && (!('savedSampleRows' in data) || (
+        data.savedSampleRows is list
+        && data.savedSampleRows.size() <= 20
+        && (data.savedSampleRows.size() == 0 || data.savedSampleRows[0] is map)
+      ))
+      && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+      && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdAtIso == existing().createdAtIso
+        && incoming().authProvider == existing().authProvider
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['totalAnalyses', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      match /analyses/{analysisId} {
+        allow get: if isValidId(userId) && isValidId(analysisId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(analysisId)
+          && isOwner(userId)
+          && isValidAnalysisRecord(incoming(), userId, analysisId)
+          && incoming().createdAt == request.time
+          && (
+            exists(/databases/$(database)/documents/users/$(userId))
+            || existsAfter(/databases/$(database)/documents/users/$(userId))
+          );
+        allow update: if false;
+        allow delete: if isValidId(userId)
+          && isValidId(analysisId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}
